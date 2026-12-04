@@ -58,11 +58,8 @@ int main(int argc, char **argv) {
   const char *response = "+PONG\r\n";
   send(client_fd,response,strlen(response),0);
 
-  bool connection = true;
-  while(connection){
-    const char *response = "+PONG\r\n";
-    send(client_fd,response,strlen(response),0);
-  }
+  
+  
   
   close(server_fd);
 
