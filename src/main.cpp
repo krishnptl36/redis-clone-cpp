@@ -73,29 +73,9 @@ int main(int argc, char **argv) {
             }
         }
       close(client_fd);
-    }).detach();
-      
+    }).detach();  
     
-    
-      
-    
+
+    }
   }
-  // bool connection = true;
-  // char buffer[1024];
-  // while(connection){
-  //   if(recv(client_fd, buffer, sizeof(buffer), 0) > 0){
-  //     const char *response = "+PONG\r\n";
-  //     send(client_fd,response,strlen(response),0);
-  //   }
-  //   else{
-  //     break;
-  //   }
-  // }
-  
-  
 
-  
-  close(server_fd);
-
-  return 0;
-}
