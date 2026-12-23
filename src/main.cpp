@@ -107,10 +107,9 @@ int main(int argc, char **argv) {
 
         close(client_fd);
     }).detach();  
-
+  }
   close(server_fd);
   return 0;
-
 }
 
 
