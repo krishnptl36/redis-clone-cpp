@@ -17,6 +17,9 @@ std::string handleEcho(const std::string& input){
       if(count == 2){
         return input.substr(i);
       }
+      else{
+        return "";
+      }
     } 
   }
   return "";
