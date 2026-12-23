@@ -9,6 +9,21 @@
 #include <netdb.h>
 #include <thread>
 
+std::string handleEcho(const std::string& input){
+  int count = 0;
+  for(int i=0;i<input.size();++i){
+    if(input[i] == '$'){
+      count++;
+      if(count == 2){
+        return input.substr(i);
+      }
+    } 
+  }
+  return "";
+  
+}
+
+
 int main(int argc, char **argv) {
   // Flush after every std::cout / std::cerr
   std::cout << std::unitbuf;
@@ -56,26 +71,36 @@ int main(int argc, char **argv) {
   // int client_fd = accept(server_fd, (struct sockaddr *) &client_addr, (socklen_t *) &client_addr_len);
   // std::cout << "Client connected\n";
   // in task we have to Handle Multiple Clients
-  while(true){
-    int client_fd = accept(server_fd, (struct sockaddr *) &client_addr, (socklen_t *) &client_addr_len);
-    if(client_fd < 0){
-      if (errno == EINTR) continue;
-      std::perror("accept");
-      break;
-    }
-    std::cout << "Client connected\n";
-    std::thread([client_fd](){
-      char buffer[1024];
-      const char response[] = "+PONG\r\n";
-      while (recv(client_fd, buffer, sizeof(buffer), 0) > 0) {
-            if (send(client_fd, response, sizeof(response) - 1, 0) < 0) {
-              break;
-            }
-        }
-      close(client_fd);
-    }).detach();  
-    
 
-    }
+
+  // while(true){
+  //   int client_fd = accept(server_fd, (struct sockaddr *) &client_addr, (socklen_t *) &client_addr_len);
+  //   if(client_fd < 0){
+  //     if (errno == EINTR) continue;
+  //     std::perror("accept");
+  //     break;
+  //   }
+  //   std::cout << "Client connected\n";
+  //   std::thread([client_fd](){
+  //     char buffer[1024];
+  //     const char response[] = "+PONG\r\n";
+  //     while (recv(client_fd, buffer, sizeof(buffer), 0) > 0) { 
+  //           if (send(client_fd, response, sizeof(response) - 1, 0) < 0) {
+  //             break;
+  //           }
+  //       }
+  //     close(client_fd);
+  //   }).detach();  
+
+  char buffer[1024];
+  int client_fd = accept(server_fd, (struct sockaddr *) &client_addr, (socklen_t *) &client_addr_len);
+  size_t byteread = recv(client_fd, buffer, sizeof(buffer),0);
+  std::string input(buffer,byteread);
+  std::string reply = handleEcho(input);
+  send(client_fd, reply.data(), reply.size(), 0);
+
   }
 
+
+
+  
