@@ -18,29 +18,53 @@
 
 
 std::vector<std::string> parseRESP(const std::string& input) {
+
+    // Create an empty vector to store the command and its arguments.
     std::vector<std::string> result;
 
+    // Skip the array header (e.g., *3\r\n).
+    // find() returns the index of \r.
+    // +2 skips both \r and \n and moves i to the first $.
     size_t i = input.find("\r\n") + 2;
 
+    // Continue until we reach the end of the input string.
     while (i < input.size()) {
-      if (input[i] == '$') {
+
+        // '$' indicates the beginning of a RESP bulk string.
+        if (input[i] == '$') {
+
+        // Find the next \r\n starting from index i.
+        // This identifies where the length field ends.
         size_t end = input.find("\r\n", i);
 
-        int length = std::stoi(
-          input.substr(i + 1, end - i - 1)
-        );
+        // Extract the number between '$' and '\r\n'.
+        // i + 1 skips the '$' character.
+        // end - i - 1 calculates the number of digits.
+        // stoi() converts the extracted string into an integer.
+        // Example: "$12\r\n" -> "12" -> 12.
+        int length = std::stoi(input.substr(i + 1, end - i - 1));
 
+        // Skip \r\n after the length field.
+        // Now i points to the beginning of the actual data.
         i = end + 2;
 
+        // Extract 'length' bytes starting from index i.
+        // Store the extracted data inside the result vector.
+        // Example: result.push_back("SET").
         result.push_back(input.substr(i, length));
 
+        // Skip the extracted data and its trailing \r\n.
+        // Move i to the beginning of the next bulk string ($).
         i = i + length + 2;
-      }
-      else {
-        break;
-      }
+        }
+        else {
+
+            // Stop parsing if the current character is not '$'.
+            break;
+        }
     }
 
+    // Return the vector containing the command and its arguments.
     return result;
 }
 
@@ -135,7 +159,15 @@ std::string handleGETSET(const std::vector<std::string>& result) {
 }
 
 
-
+std::string Handle_RPUSH(const std::vector<std::string>& result){
+  int count = 0;
+  std::vector<std::string> list;
+  for(int i=1;i<result.size();++i){
+    list.push_back(result[i]);
+    count++;
+  }
+  std::cout<<":"<<count<<"\r\n";
+}
 
 
 int main(int argc, char **argv) {
@@ -227,6 +259,10 @@ int main(int argc, char **argv) {
 
             else if (result[0] == "SET" || result[0] == "GET") {
                 reply = handleGETSET(result);
+            }
+
+            else if(result[0] == "RPUSH"){
+                 reply = Handle_RPUSH(result);
             }
 
             else {
