@@ -10,6 +10,10 @@
 #include <thread>
 #include <cerrno>
 #include <cstdio>
+#include <unordered_map>
+#include <mutex>
+#include <vector>
+
 
 std::string handleEcho(const std::string& input){
   int count = 0;
@@ -19,12 +23,72 @@ std::string handleEcho(const std::string& input){
       if(count == 2){
         return input.substr(i);
       }
-    
     } 
   }
   return "";
   
 }
+
+std::vector<std::string> parseRESP(const std::string& input) {
+    std::vector<std::string> result;
+
+    size_t i = input.find("\r\n") + 2;
+
+    while (i < input.size()) {
+      if (input[i] == '$') {
+        size_t end = input.find("\r\n", i);
+
+        int length = std::stoi(
+          input.substr(i + 1, end - i - 1)
+        );
+
+        i = end + 2;
+
+        result.push_back(input.substr(i, length));
+
+        i = i + length + 2;
+      }
+      else {
+        break;
+      }
+    }
+
+    return result;
+}
+
+std::unordered_map<std::string, std::string> database;
+std::mutex databaseMutex;
+
+std::string handleGETSET(const std::vector<std::string>& result) {
+
+    std::lock_guard<std::mutex> lock(databaseMutex);
+
+    if (result.size() == 3 && result[0] == "SET") {
+
+        database[result[1]] = result[2];
+
+        return "+OK\r\n";
+    }
+
+    else if (result.size() == 2 && result[0] == "GET") {
+
+        if (database.find(result[1]) != database.end()) {
+
+            std::string value = database[result[1]];
+
+            return "$" + std::to_string(value.size())
+                   + "\r\n" + value + "\r\n";
+        }
+
+        return "$-1\r\n";
+    }
+
+    return "-ERR invalid command or arguments\r\n";
+}
+
+
+
+
 
 
 int main(int argc, char **argv) {
@@ -75,9 +139,12 @@ int main(int argc, char **argv) {
   // std::cout << "Client connected\n";
   // in task we have to Handle Multiple Clients
 
+  
+
 
   while(true){
     int client_fd = accept(server_fd, nullptr, nullptr);
+
     if (client_fd < 0) {
         if (errno == EINTR) continue;
         std::perror("accept");
@@ -90,14 +157,33 @@ int main(int argc, char **argv) {
         char buffer[1024];
         ssize_t byteread;
 
-        while ((byteread = recv(client_fd, buffer, sizeof(buffer), 0)) > 0) {
+        while ((byteread = recv(client_fd, buffer,
+                                sizeof(buffer), 0)) > 0) {
+
             std::string input(buffer, byteread);
             std::string reply;
 
-            if (input == "*1\r\n$4\r\nPING\r\n") {
+            // Parse the input
+            std::vector<std::string> result = parseRESP(input);
+
+            if (result.empty()) {
+                continue;
+            }
+
+            if (result[0] == "PING") {
                 reply = "+PONG\r\n";
-            } else {
+            }
+
+            else if (result[0] == "ECHO" && result.size() == 2) {
                 reply = handleEcho(input);
+            }
+
+            else if (result[0] == "SET" || result[0] == "GET") {
+                reply = handleGETSET(result);
+            }
+
+            else {
+                reply = "-ERR unknown command or arguments\r\n";
             }
 
             if (send(client_fd, reply.data(), reply.size(), 0) < 0) {
@@ -106,10 +192,8 @@ int main(int argc, char **argv) {
         }
 
         close(client_fd);
-    }).detach();  
-  }
-  close(server_fd);
-  return 0;
+
+    }).detach();
 }
 
 
