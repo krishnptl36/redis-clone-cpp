@@ -13,21 +13,9 @@
 #include <unordered_map>
 #include <mutex>
 #include <vector>
+#include <chrono>
 
 
-std::string handleEcho(const std::string& input){
-  int count = 0;
-  for(int i=0;i<input.size();++i){
-    if(input[i] == '$'){
-      count++;
-      if(count == 2){
-        return input.substr(i);
-      }
-    } 
-  }
-  return "";
-  
-}
 
 std::vector<std::string> parseRESP(const std::string& input) {
     std::vector<std::string> result;
@@ -56,22 +44,82 @@ std::vector<std::string> parseRESP(const std::string& input) {
     return result;
 }
 
+std::string handleEcho(const std::string& input){
+  int count = 0;
+  for(int i=0;i<input.size();++i){
+    if(input[i] == '$'){
+      count++;
+      if(count == 2){
+        return input.substr(i);
+      }
+    } 
+  }
+  return "";
+  
+}
+
+auto expiry = std::chrono::steady_clock::now()
+              + std::chrono::milliseconds(100);
+
 std::unordered_map<std::string, std::string> database;
 std::mutex databaseMutex;
+
+std::unordered_map<
+    std::string,
+    std::chrono::steady_clock::time_point
+> expiryDatabase;
 
 std::string handleGETSET(const std::vector<std::string>& result) {
 
     std::lock_guard<std::mutex> lock(databaseMutex);
 
+    // Normal SET
     if (result.size() == 3 && result[0] == "SET") {
 
         database[result[1]] = result[2];
 
+        expiryDatabase.erase(result[1]);
+
         return "+OK\r\n";
     }
 
+    // SET with expiration
+    else if (result.size() == 5 &&
+             result[0] == "SET" &&
+             (result[3] == "PX" || result[3] == "px")) {
+
+        int milliseconds = std::stoi(result[4]);
+
+        if (milliseconds <= 0) {
+            return "-ERR invalid expire time\r\n";
+        }
+
+        database[result[1]] = result[2];
+
+        expiryDatabase[result[1]] =
+            std::chrono::steady_clock::now() +
+            std::chrono::milliseconds(milliseconds);
+
+        return "+OK\r\n";
+    }
+
+    // GET
     else if (result.size() == 2 && result[0] == "GET") {
 
+        // Check expiration
+        if (expiryDatabase.find(result[1]) != expiryDatabase.end()) {
+
+            if (std::chrono::steady_clock::now() >=
+                expiryDatabase[result[1]]) {
+
+                database.erase(result[1]);
+                expiryDatabase.erase(result[1]);
+
+                return "$-1\r\n";
+            }
+        }
+
+        // Retrieve value
         if (database.find(result[1]) != database.end()) {
 
             std::string value = database[result[1]];
@@ -85,7 +133,6 @@ std::string handleGETSET(const std::vector<std::string>& result) {
 
     return "-ERR invalid command or arguments\r\n";
 }
-
 
 
 
