@@ -158,15 +158,35 @@ std::string handleGETSET(const std::vector<std::string>& result) {
     return "-ERR invalid command or arguments\r\n";
 }
 
+std::unordered_map<std::string, std::vector<std::string>> listDatabase;
 
-std::string Handle_RPUSH(const std::vector<std::string>& result){
-  int count = 0;
-  std::vector<std::string> list;
-  for(int i=1;i<result.size();++i){
-    list.push_back(result[i]);
-    count++;
-  }
-  std::cout<<":"<<count<<"\r\n";
+std::string Handle_RPUSH(const std::vector<std::string>& result) {
+
+    // Protect the shared database from multiple threads.
+    std::lock_guard<std::mutex> lock(databaseMutex);
+
+    // RPUSH requires a command, key, and at least one element.
+    if (result.size() < 3) {
+        return "-ERR wrong number of arguments\r\n";
+    }
+
+    // Extract the key from the parsed result.
+    std::string key = result[1];
+
+    // Start from index 2 because index 0 is the command
+    // and index 1 is the key.
+    for (int i = 2; i < result.size(); ++i) {
+
+        // Create a list if the key doesn't exist.
+        // Append the element to the end of the list.
+        listDatabase[key].push_back(result[i]);
+    }
+
+    // Get the total number of elements in the list.
+    int count = listDatabase[key].size();
+
+    // Return the count as a RESP integer.
+    return ":" + std::to_string(count) + "\r\n";
 }
 
 
