@@ -274,13 +274,30 @@ std::string Handle_LPUSH(const std::vector<std::string>& result) {
     return ":" + std::to_string(count) + "\r\n";
 }
 
-int return_len(const std::vector<std::string>& result){
-  int count=0;
-  for(int i=0;i<result.size();++i){
-    count++;
-  }
-  return count;
+std::string return_len(const std::vector<std::string>& result) {
+
+    std::lock_guard<std::mutex> lock(databaseMutex);
+
+    if (result.size() != 2) {
+        return "-ERR wrong number of arguments\r\n";
+    }
+
+    std::string key = result[1];
+
+    // Check whether the list exists
+    if (listDatabase.find(key) == listDatabase.end()) {
+        return ":0\r\n";
+    }
+
+    int count = 0;
+
+    for (int i = 0; i < listDatabase[key].size(); ++i) {
+        count++;
+    }
+
+    return ":" + std::to_string(count) + "\r\n";
 }
+
 
 int main(int argc, char **argv) {
   // Flush after every std::cout / std::cerr
