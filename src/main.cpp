@@ -33,29 +33,29 @@ std::vector<std::string> parseRESP(const std::string& input) {
         // '$' indicates the beginning of a RESP bulk string.
         if (input[i] == '$') {
 
-        // Find the next \r\n starting from index i.
-        // This identifies where the length field ends.
-        size_t end = input.find("\r\n", i);
+          // Find the next \r\n starting from index i.
+          // This identifies where the length field ends.
+          size_t end = input.find("\r\n", i);
 
-        // Extract the number between '$' and '\r\n'.
-        // i + 1 skips the '$' character.
-        // end - i - 1 calculates the number of digits.
-        // stoi() converts the extracted string into an integer.
-        // Example: "$12\r\n" -> "12" -> 12.
-        int length = std::stoi(input.substr(i + 1, end - i - 1));
+          // Extract the number between '$' and '\r\n'.
+          // i + 1 skips the '$' character.
+          // end - i - 1 calculates the number of digits.
+          // stoi() converts the extracted string into an integer.
+          // Example: "$12\r\n" -> "12" -> 12.
+          int length = std::stoi(input.substr(i + 1, end - i - 1));
 
-        // Skip \r\n after the length field.
-        // Now i points to the beginning of the actual data.
-        i = end + 2;
+          // Skip \r\n after the length field.
+          // Now i points to the beginning of the actual data.
+          i = end + 2;
 
-        // Extract 'length' bytes starting from index i.
-        // Store the extracted data inside the result vector.
-        // Example: result.push_back("SET").
-        result.push_back(input.substr(i, length));
+          // Extract 'length' bytes starting from index i.
+          // Store the extracted data inside the result vector.
+          // Example: result.push_back("SET").
+          result.push_back(input.substr(i, length));
 
-        // Skip the extracted data and its trailing \r\n.
-        // Move i to the beginning of the next bulk string ($).
-        i = i + length + 2;
+          // Skip the extracted data and its trailing \r\n.
+          // Move i to the beginning of the next bulk string ($).
+          i = i + length + 2;
         }
         else {
 
@@ -189,6 +189,62 @@ std::string Handle_RPUSH(const std::vector<std::string>& result) {
     return ":" + std::to_string(count) + "\r\n";
 }
 
+std::string Handle_LRANGE(const std::vector<std::string>& result) {
+
+    std::lock_guard<std::mutex> lock(databaseMutex);
+
+    if (result.size() != 4) {
+        return "-ERR wrong number of arguments\r\n";
+    }
+
+    std::string key = result[1];
+
+    int start = std::stoi(result[2]);
+    int stop = std::stoi(result[3]);
+
+    if (listDatabase.find(key) == listDatabase.end()) {
+        return "*0\r\n";
+    }
+
+    // Get the actual size dynamically
+    int size = listDatabase[key].size();
+
+    // Support negative indices
+    if (start < 0) {
+        start = size + start;
+    }
+
+    if (stop < 0) {
+        stop = size + stop;
+    }
+
+    if (start < 0) {
+        start = 0;
+    }
+
+    if (stop >= size) {
+        stop = size - 1;
+    }
+
+    if (start >= size || start > stop) {
+        return "*0\r\n";
+    }
+
+    // Calculate the number of requested elements dynamically
+    int count = stop - start + 1;
+
+    std::string response = "*" + std::to_string(count) + "\r\n";
+
+    for (int i = start; i <= stop; ++i) {
+
+        std::string value = listDatabase[key][i];
+
+        response += "$" + std::to_string(value.size())
+                    + "\r\n" + value + "\r\n";
+    }
+
+    return response;
+}
 
 int main(int argc, char **argv) {
   // Flush after every std::cout / std::cerr
@@ -278,11 +334,14 @@ int main(int argc, char **argv) {
             }
 
             else if (result[0] == "SET" || result[0] == "GET") {
-                reply = handleGETSET(result);
+                 reply = handleGETSET(result);
             }
 
             else if(result[0] == "RPUSH"){
                  reply = Handle_RPUSH(result);
+            }
+            else if (result[0] == "LRANGE") {
+                  reply = Handle_LRANGE(result);
             }
 
             else {
