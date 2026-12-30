@@ -274,6 +274,14 @@ std::string Handle_LPUSH(const std::vector<std::string>& result) {
     return ":" + std::to_string(count) + "\r\n";
 }
 
+int return_len(const std::vector<std::string>& result){
+  int count=0;
+  for(int i=0;i<result.size();++i){
+    count++;
+  }
+  return count;
+}
+
 int main(int argc, char **argv) {
   // Flush after every std::cout / std::cerr
   std::cout << std::unitbuf;
@@ -373,7 +381,10 @@ int main(int argc, char **argv) {
             }
             else if (result[0] == "LPUSH") {
                   reply = Handle_LPUSH(result);
-              }
+            }
+            else if(result[0] == "LLEN"){
+                  reply = return_len(result);
+            }
 
             else {
                 reply = "-ERR unknown command or arguments\r\n";
