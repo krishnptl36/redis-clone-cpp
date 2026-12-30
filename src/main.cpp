@@ -246,6 +246,34 @@ std::string Handle_LRANGE(const std::vector<std::string>& result) {
     return response;
 }
 
+std::string Handle_LPUSH(const std::vector<std::string>& result) {
+
+    // Protect the shared database
+    std::lock_guard<std::mutex> lock(databaseMutex);
+
+    // Check minimum number of arguments
+    if (result.size() < 3) {
+        return "-ERR wrong number of arguments\r\n";
+    }
+
+    // Extract the key
+    std::string key = result[1];
+
+    // Insert every element at the beginning
+    for (int i = 2; i < result.size(); ++i) {
+
+        listDatabase[key].insert(
+            listDatabase[key].begin(), result[i]
+        );
+    }
+
+    // Get the total length of the list
+    int count = listDatabase[key].size();
+
+    // Return RESP integer
+    return ":" + std::to_string(count) + "\r\n";
+}
+
 int main(int argc, char **argv) {
   // Flush after every std::cout / std::cerr
   std::cout << std::unitbuf;
@@ -343,6 +371,9 @@ int main(int argc, char **argv) {
             else if (result[0] == "LRANGE") {
                   reply = Handle_LRANGE(result);
             }
+            else if (result[0] == "LPUSH") {
+                  reply = Handle_LPUSH(result);
+              }
 
             else {
                 reply = "-ERR unknown command or arguments\r\n";
