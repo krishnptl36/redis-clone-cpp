@@ -87,11 +87,7 @@ auto expiry = std::chrono::steady_clock::now()
 
 std::unordered_map<std::string, std::string> database;
 std::mutex databaseMutex;
-
-std::unordered_map<
-    std::string,
-    std::chrono::steady_clock::time_point
-> expiryDatabase;
+std::unordered_map<std::string,std::chrono::steady_clock::time_point> expiryDatabase;
 
 std::string handleGETSET(const std::vector<std::string>& result) {
 
@@ -120,9 +116,7 @@ std::string handleGETSET(const std::vector<std::string>& result) {
 
         database[result[1]] = result[2];
 
-        expiryDatabase[result[1]] =
-            std::chrono::steady_clock::now() +
-            std::chrono::milliseconds(milliseconds);
+        expiryDatabase[result[1]] = std::chrono::steady_clock::now() + std::chrono::milliseconds(milliseconds);
 
         return "+OK\r\n";
     }
@@ -346,10 +340,6 @@ int main(int argc, char **argv) {
   // int client_fd = accept(server_fd, (struct sockaddr *) &client_addr, (socklen_t *) &client_addr_len);
   // std::cout << "Client connected\n";
   // in task we have to Handle Multiple Clients
-
-  
-
-
   while(true){
     int client_fd = accept(server_fd, nullptr, nullptr);
 
